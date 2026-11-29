@@ -1,0 +1,30 @@
+
+@startuml
+title 校园二手交易系统 - 商品状态图
+
+hide empty description
+
+[*] --> DRAFT : 创建商品草稿
+
+DRAFT --> PENDING_REVIEW : 提交审核
+PENDING_REVIEW --> PUBLISHED : 管理员审核通过
+PENDING_REVIEW --> REJECTED : 管理员审核驳回
+
+REJECTED --> PENDING_REVIEW : 修改后重新提交
+
+PUBLISHED --> RESERVED : 买家创建预约
+RESERVED --> SELLER_CONFIRMED : 卖家确认预约
+
+RESERVED --> PUBLISHED : 买家取消 / 卖家拒绝
+SELLER_CONFIRMED --> PUBLISHED : 买家取消
+
+SELLER_CONFIRMED --> SOLD : 买家确认交易完成
+
+PUBLISHED --> OFF_SHELF : 卖家普通下架
+
+PENDING_REVIEW --> VIOLATION_OFF_SHELF : 管理员违规下架
+PUBLISHED --> VIOLATION_OFF_SHELF : 管理员违规下架
+RESERVED --> VIOLATION_OFF_SHELF : 管理员违规下架
+SELLER_CONFIRMED --> VIOLATION_OFF_SHELF : 管理员违规下架
+
+@enduml

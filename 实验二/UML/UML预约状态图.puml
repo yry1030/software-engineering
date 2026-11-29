@@ -1,0 +1,44 @@
+
+@startuml
+title 校园二手交易系统 - 预约状态图
+
+hide empty description
+
+state "待卖家确认" as PENDING
+state "卖家已确认" as SELLER_CONFIRMED
+state "卖家已拒绝" as SELLER_REJECTED
+state "买家已取消" as BUYER_CANCELLED
+state "交易已完成" as COMPLETED
+state "违规关闭" as VIOLATION_CLOSED
+
+[*] --> PENDING : 买家创建预约
+
+PENDING --> SELLER_CONFIRMED : 卖家确认
+PENDING --> SELLER_REJECTED : 卖家拒绝
+PENDING --> BUYER_CANCELLED : 买家取消
+PENDING --> VIOLATION_CLOSED : 商品违规下架
+
+SELLER_CONFIRMED --> BUYER_CANCELLED : 买家取消
+SELLER_CONFIRMED --> COMPLETED : 买家确认交易完成
+SELLER_CONFIRMED --> VIOLATION_CLOSED : 商品违规下架
+
+SELLER_REJECTED --> [*]
+BUYER_CANCELLED --> [*]
+COMPLETED --> [*]
+VIOLATION_CLOSED --> [*]
+
+note right of PENDING
+  同一商品最多存在
+  一条有效预约。
+end note
+
+note right of SELLER_CONFIRMED
+  预约买卖双方可以
+  查看交易联系方式。
+end note
+
+note bottom of COMPLETED
+  仅买家可以确认交易完成。
+end note
+
+@enduml
