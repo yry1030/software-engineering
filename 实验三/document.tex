@@ -1,0 +1,155 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[UTF8]{ctex}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\usepackage{booktabs}   
+\usepackage{array}     
+
+% 页面设置
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+
+% 图片路径（如果图片放在 media 文件夹下）
+%\graphicspath{{media/}}
+
+% 超链接设置
+\hypersetup{
+	colorlinks=true,
+	linkcolor=blue,
+	urlcolor=blue,
+}
+
+% 页眉页脚
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{实验三：软件实现与构建报告}
+\fancyhead[R]{杨蕊羽\quad 241220108}
+\fancyfoot[C]{\thepage}
+
+% 代码块设置
+\lstset{
+	basicstyle=\ttfamily\small,
+	breaklines=true,
+	frame=single,
+	numbers=left,
+	numberstyle=\tiny,
+	tabsize=4,
+}
+
+\begin{document}
+	
+	% ===================== 标题 =====================
+	\begin{center}
+		{\LARGE \textbf{实验三：软件实现与构建报告}} \\[0.5cm]
+		{\large 241220108\quad 杨蕊羽} \\[0.5cm]
+		\rule{\textwidth}{0.4pt}
+	\end{center}
+	
+	\section{实验目的与实现范围}
+	
+	依据实验二 UML，使用 JavaScript 实现校园二手交易的用户、商品、审核和预约规则，并使用 React 构建交互界面，使用 npm 管理依赖和运行脚本，使用 Vite 构建、Oxlint 检查代码、Node.js 构建测试框架验证业务规则。
+	
+	本实验中包含商品浏览界面和可独立测试的业务服务。商品广场展示预置商品，可按照分类与标题关键词筛选、切换收藏状态并打开商品详情。注册登录组件保留了表单原型，审核、交易、权限校验等操作由 MarketService 实现。
+	
+	\section{根据UML图实现代码}
+	
+	实验二使用用例图、类图、组件图、商品状态图、预约状态图和预约创建时序图描述校园二手交易系统。先根据用例图确定三类用户可执行的操作，再根据类图定义业务实体及其关联，之后依据状态图实现状态约束，最后按照时序图组织预约创建过程中涉及权限校验、商品更新、预约记录和操作日志的业务流程。
+	
+	\subsection{用例图}
+	
+	用例图将系统功能划分为买家、卖家和管理员三类角色。将用例图中的业务动作转换为 MarketService 的方法，并在业务层检查调用者的角色与操作对象的归属。
+	
+	买家：浏览商品、创建预约、取消预约、确认交易完成
+	
+	searchProducts()、`getProductDetail()`、`reserveProduct()`、`cancelReservation()`、`completeReservation()`
+	
+	卖家：创建和编辑商品、提交审核、确认或拒绝预约
+	
+		createProduct()、`editProduct()`、`submitProduct()`、`confirmReservation()`、`rejectReservation()`
+		
+	管理员：审核商品、违规下架、查看统计和操作日志
+	
+	approveProduct()、`rejectProduct()`、`takeDownForViolation()`、`getStatistics()`、`listLogs()`
+
+	角色权限与对象归属分别检查。卖家编辑商品时，服务检查调用者是否具有编辑权限，以及商品是否属于该卖家。买家确认交易完成时，服务检查调用者是否具有完成交易的权限、是否为该预约的创建者，再由领域实体检查当前状态是否允许完成交易。
+	
+	界面层由 App.jsx、`ProductDetail.jsx` 和 AuthPage.jsx.jsx 等组件组成，显示运行商品广场和详情页，支持关键词及分类筛选，商品详情页的预约按钮会显示提示。
+	
+	\subsection{类图}
+	
+	类图在src/domain/entities.js中表示出了相应的实体，在src/domain/enums.js表示角色、商品状态、预约状态和审核结果等枚举集。类图中的属性对应 JavaScript 实例字段，实体之间通过编号建立关联。例如，商品以 sellerId 关联卖家，预约以 productId 和 buyerId 关联商品及买家，审核记录以 productId 关联被审核商品。
+	
+	User保存用户编号、用户名、密码摘要、联系电话和角色。提供密码摘要校验及权限判断。
+	AdminInviteCode	保存邀请码摘要及使用信息。`consume()` 检查邀请码是否已使用，并记录使用者。
+	Product、`ProductImage`	商品实体保存基本信息、卖家编号和当前状态。图片对象表达图片信息。商品的编辑、送审、发布、预约和下架等动作由实体方法执行。
+	ReviewRecord、`ReviewSnapshot`	审核记录保存商品编号、审核结果和处理信息。类图中的审核快照通过 Product.snapshot() 生成并保存，后续修改商品时，旧审核记录仍保留原提交内容。
+	Reservation	保存商品编号、买家编号、预约状态和处理时间，通过方法实现确认、拒绝、取消、完成和违规关闭。
+	OperationLog	保存操作人、操作类型、目标对象及附加信息，用于追溯商品审核、预约创建和交易完成等关键操作。
+	
+	
+	实现将状态检查放在实体方法内部。例如，`Product.reserve()` 检查商品是否已发布，`Reservation.completeByBuyer()` 检查预约是否已经由卖家确认。
+	
+	\subsection{状态图}
+	
+	商品状态图与预约状态图分别描述两类记录的生命周期。各条转换由 Product 和 Reservation 的业务方法实现。涉及两个实体的动作由 MarketService 协调，以保持商品和预约状态相互对应。
+	
+	例如，卖家确认过程中，`confirmReservation()` 调用服务内部统一的卖家预约处理逻辑。该逻辑核对商品归属后，分别更新预约和商品状态。如果预约已更新，但商品当前状态不允许执行确认操作，实体方法会抛出异常，`UnitOfWork` 将仓储恢复到操作前的状态。测试中构造了这一情形，并验证失败后预约仍处于待卖家确认状态。
+	
+	\subsection{预约创建时序图}
+	
+	预约创建时序图中的工作流控制、权限检查、事务管理和日志记录，在代码中分别对应 MarketService.reserveProduct()、服务内部权限检查、`UnitOfWork.execute()` 和日志写入逻辑。
+	
+	reserveProduct(buyerId, productId) 检查调用者是否具有创建预约的权限。
+	进入 UnitOfWork.execute() 后，读取仓储中的商品对象，查找该商品是否已有有效预约。若存在有效预约，抛出冲突异常。
+	调用 Product.reserve() 检查商品当前是否为已发布状态，检查通过后将商品更新为已预约。
+	创建待卖家确认的 Reservation，保存商品编号和买家编号，再写入预约记录与成功日志。服务配置了存储适配器时，会调用持久化方法。
+	若执行过程中抛出异常，工作单元恢复操作前的内存快照。操作成功时，服务返回预约对象。
+	
+	当前实现沿用了时序图中“检查权限、判断冲突、更新记录、写入日志”的顺序。预约记录保存关联编号及状态，商品内容快照目前用于审核记录。重复预约测试验证了同一仓储中已有有效预约时，第二次调用会被拒绝。
+	
+	\section{大模型辅助与复核}
+	
+	本实验使用 ChatGPT 对照实验二 UML、需求生成了相应UML代码，并梳理了实体与模块映射、走查预约状态及回
+	滚的逻辑，帮助理解了代码的作用，并通过不同测试进行了审查。
+	
+	以“每件商品至多存在一条有效预约”为例，先明确有效状态和失败后的期望，再定位服务中的
+	isActive() 检查与测试断言。测试在已有有效预约时发起第二次请求，验证冲突被拒绝。该用例验证同一
+	仓储内的顺序调用，多客户端并发仍需单独验证。
+	回滚测试先创建待确认预约，再将商品状态设为不允许卖家确认的状态。服务开始确认预约后，商品状
+	态转换抛出异常，测试检查预约恢复为待确认。这一用例针对跨实体写入失败后的状态一致性。
+	
+	\section{代码的编译与运行结果}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{image/image1.png}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{image/image2.png}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{image/image3.png}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.9\textwidth]{image/image4.png}
+	\end{figure}
+	
+	
+	
+\end{document}
