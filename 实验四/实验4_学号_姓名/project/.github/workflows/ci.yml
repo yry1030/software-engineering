@@ -1,0 +1,27 @@
+name: Campus Market CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run unit and integration tests with coverage
+        run: node --experimental-test-coverage --test
+      - name: Run static analysis
+        run: npm run lint
+      - name: Build production bundle
+        run: npm run build
